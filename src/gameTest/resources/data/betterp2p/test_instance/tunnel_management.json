@@ -1,0 +1,7 @@
+{
+    "type": "minecraft:function",
+    "environment": "minecraft:default",
+    "structure": "betterp2p:empty",
+    "max_ticks": 60,
+    "function": "betterp2p:tunnel_management"
+}

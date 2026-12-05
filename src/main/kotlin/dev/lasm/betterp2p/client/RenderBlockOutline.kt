@@ -1,150 +1,153 @@
 package dev.lasm.betterp2p.client
 
 import appeng.parts.BusCollisionHelper
-import com.mojang.blaze3d.vertex.DefaultVertexFormat
-import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.blaze3d.vertex.VertexFormat
-import dev.lasm.betterp2p.client.ClientCache.positions
-import dev.lasm.betterp2p.client.ClientCache.selectedFacing
-import dev.lasm.betterp2p.client.ClientCache.selectedPosition
+import com.mojang.blaze3d.pipeline.DepthStencilState
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.platform.CompareOp
+import dev.lasm.betterp2p.BetterP2P
+import dev.lasm.betterp2p.client.gui.GuiAdvancedMemoryCard
 import dev.lasm.betterp2p.item.ItemAdvancedMemoryCard
-import java.util.*
-import net.minecraft.client.Camera
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderStateShard
-import net.minecraft.client.renderer.RenderType
+import dev.lasm.betterp2p.network.packet.ClientUpdateP2PHandler
+import dev.lasm.betterp2p.network.packet.S2CUpdateP2P
+import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.renderer.rendertype.LayeringTransform
+import net.minecraft.client.renderer.rendertype.OutputTarget
+import net.minecraft.client.renderer.rendertype.RenderSetup
+import net.minecraft.client.renderer.rendertype.RenderType
+import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.core.BlockPos
-import net.minecraft.util.Mth
-import net.minecraft.world.entity.player.Player
+import net.minecraft.core.Direction
+import net.minecraft.resources.Identifier
+import net.minecraft.util.context.ContextKey
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.shapes.Shapes
-import org.lwjgl.opengl.GL11
+import net.neoforged.api.distmarker.Dist
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
+import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent
+import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent
+import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent
+import org.joml.Vector3f
 
+@EventBusSubscriber(modid = BetterP2P.MOD_ID, value = [Dist.CLIENT])
 object RenderBlockOutline {
-    @JvmStatic
-    val LINES_BEHIND_BLOCK: RenderType =
+    private val PIPELINE =
+        RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
+            .withLocation(
+                Identifier.fromNamespaceAndPath(BetterP2P.MOD_ID, "pipeline/tunnel_outline")
+            )
+            .withDepthStencilState(DepthStencilState(CompareOp.GREATER_THAN, false))
+            .build()
+    private val LINES_BEHIND_BLOCK =
         RenderType.create(
-            "lines_behind_block",
-            DefaultVertexFormat.POSITION_COLOR_NORMAL,
-            VertexFormat.Mode.LINES,
-            256,
-            false,
-            false,
-            RenderType.CompositeState.builder()
-                .setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
-                .setLineState(RenderStateShard.LineStateShard(OptionalDouble.empty()))
-                .setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
-                .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                .setDepthTestState(RenderStateShard.DepthTestStateShard(">", GL11.GL_GREATER))
-                .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET)
-                .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                .setCullState(RenderStateShard.NO_CULL)
-                .createCompositeState(false)
+            "betterp2p_tunnel_outline",
+            RenderSetup.builder(PIPELINE)
+                .setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+                .setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET)
+                .createRenderSetup(),
         )
 
-    fun showPartPlacementPreview(
-        player: Player?,
-        poseStack: PoseStack,
-        buffers: MultiBufferSource,
-        camera: Camera
-    ) {
-        val item = player?.mainHandItem
-        if (item?.item is ItemAdvancedMemoryCard) {
-            if (positions.isNotEmpty() || selectedPosition != null) {
-                if (selectedPosition != null) {
-                    val side = selectedFacing
-                    val boxes = ArrayList<AABB>()
-                    val bch = BusCollisionHelper(boxes, side, true)
-                    bch.addBox(5.0, 5.0, 12.0, 11.0, 11.0, 13.0)
-                    bch.addBox(3.0, 3.0, 13.0, 13.0, 13.0, 14.0)
-                    bch.addBox(2.0, 2.0, 14.0, 14.0, 14.0, 16.0)
-                    renderBoxes(
-                        poseStack,
-                        buffers,
-                        camera,
-                        selectedPosition,
-                        boxes,
-                        0x45,
-                        0xDA,
-                        0x75,
-                        true // TODO We need a setting here
-                    )
-                    // 0x45DA75
-                }
-                // 0x66CCFF
-                for (entry in positions.toList()) {
-                    val side = entry.component2()
-                    val boxes = ArrayList<AABB>()
-                    val bch = BusCollisionHelper(boxes, side, true)
-                    bch.addBox(5.0, 5.0, 12.0, 11.0, 11.0, 13.0)
-                    bch.addBox(3.0, 3.0, 13.0, 13.0, 13.0, 14.0)
-                    bch.addBox(2.0, 2.0, 14.0, 14.0, 14.0, 16.0)
-                    renderBoxes(
-                        poseStack,
-                        buffers,
-                        camera,
-                        entry.component1(),
-                        boxes,
-                        0x66,
-                        0xCC,
-                        0xFF,
-                        true // TODO We need a setting here
-                    )
-                }
-            }
+    private data class Outline(val pos: BlockPos, val side: Direction, val color: Int)
+
+    private val OUTLINES =
+        ContextKey<List<Outline>>(
+            Identifier.fromNamespaceAndPath(BetterP2P.MOD_ID, "tunnel_outlines")
+        )
+
+    @SubscribeEvent
+    fun registerPipeline(event: RegisterRenderPipelinesEvent) {
+        event.registerPipeline(PIPELINE)
+    }
+
+    @SubscribeEvent
+    fun registerScreens(event: RegisterMenuScreensEvent) {
+        event.register(BetterP2P.ADVANCED_MEMORY_CARD_MENU.get()) { menu, _, _ ->
+            GuiAdvancedMemoryCard(menu)
         }
     }
 
-    fun renderBoxes(
-        poseStack: PoseStack,
-        buffers: MultiBufferSource,
-        camera: Camera,
-        pos: BlockPos?,
-        boxes: List<AABB>,
-        red: Int,
-        green: Int,
-        blue: Int,
-        insideBlock: Boolean
-    ) {
-        val renderType = if (insideBlock) LINES_BEHIND_BLOCK else RenderType.lines()
-        val buffer = buffers.getBuffer(renderType)
-        val alpha = ((if (insideBlock) 0.6f else 0.8f) * 255.0f).toInt()
+    @SubscribeEvent
+    fun registerClientPayloads(event: RegisterClientPayloadHandlersEvent) {
+        event.register(S2CUpdateP2P.TYPE, ClientUpdateP2PHandler)
+    }
 
-        for (box in boxes) {
-            val shape = Shapes.create(box)
+    @SubscribeEvent
+    fun extract(event: ExtractLevelRenderStateEvent) {
+        val player = Minecraft.getInstance().player ?: return
+        if (
+            player.mainHandItem.item !is ItemAdvancedMemoryCard &&
+                player.offhandItem.item !is ItemAdvancedMemoryCard
+        )
+            return
 
-            val x = pos!!.x - camera.position.x
-            val y = pos.y - camera.position.y
-            val z = pos.z - camera.position.z
+        val outlines =
+            ClientCache.positions
+                .map { (pos, side) ->
+                    Outline(pos, side, 0x66CCFF)
+                }
+                .toMutableList()
+        val selectedPos = ClientCache.selectedPosition
+        val selectedSide = ClientCache.selectedFacing
+        if (selectedPos != null && selectedSide != null) {
+            outlines.add(Outline(selectedPos, selectedSide, 0x45DA75))
+        }
+        if (outlines.isNotEmpty()) event.renderState.setRenderData(OUTLINES, outlines)
+    }
 
-            val pose = poseStack.last()
-            shape.forAllEdges { k: Double, l: Double, m: Double, n: Double, o: Double, p: Double ->
-                var q = (n - k).toFloat()
-                var r = (o - l).toFloat()
-                var s = (p - m).toFloat()
-                val t = Mth.sqrt(q * q + r * r + s * s)
-                buffer
-                    .addVertex(pose.pose(), (k + x).toFloat(), (l + y).toFloat(), (m + z).toFloat())
-                    .setColor(red, green, blue, alpha)
-                    .setNormal(
-                        pose,
-                        t.let {
-                            q /= it
-                            q
-                        },
-                        t.let {
-                            r /= it
-                            r
-                        },
-                        t.let {
-                            s /= it
-                            s
+    @SubscribeEvent
+    fun submit(event: SubmitCustomGeometryEvent) {
+        val outlines = event.levelRenderState.getRenderData(OUTLINES) ?: return
+        val camera = event.levelRenderState.cameraRenderState.pos
+        for (outline in outlines) {
+            val boxes = ArrayList<AABB>()
+            val builder = BusCollisionHelper(boxes, outline.side, true)
+            builder.addBox(5.0, 5.0, 12.0, 11.0, 11.0, 13.0)
+            builder.addBox(3.0, 3.0, 13.0, 13.0, 13.0, 14.0)
+            builder.addBox(2.0, 2.0, 14.0, 14.0, 14.0, 16.0)
+            val x = outline.pos.x - camera.x
+            val y = outline.pos.y - camera.y
+            val z = outline.pos.z - camera.z
+            for ((renderType, alpha) in
+                listOf(RenderTypes.linesTranslucent() to 0xCC, LINES_BEHIND_BLOCK to 0x99)) {
+                val color = (alpha shl 24) or outline.color
+                event.submitNodeCollector.submitCustomGeometry(event.poseStack, renderType) {
+                    pose,
+                    buffer ->
+                    for (box in boxes) {
+                        Shapes.create(box).forAllEdges { x1, y1, z1, x2, y2, z2 ->
+                            val normal =
+                                Vector3f(
+                                        (x2 - x1).toFloat(),
+                                        (y2 - y1).toFloat(),
+                                        (z2 - z1).toFloat(),
+                                    )
+                                    .normalize()
+                            buffer
+                                .addVertex(
+                                    pose,
+                                    (x1 + x).toFloat(),
+                                    (y1 + y).toFloat(),
+                                    (z1 + z).toFloat(),
+                                )
+                                .setColor(color)
+                                .setNormal(pose, normal)
+                                .setLineWidth(2.0f)
+                            buffer
+                                .addVertex(
+                                    pose,
+                                    (x2 + x).toFloat(),
+                                    (y2 + y).toFloat(),
+                                    (z2 + z).toFloat(),
+                                )
+                                .setColor(color)
+                                .setNormal(pose, normal)
+                                .setLineWidth(2.0f)
                         }
-                    )
-                buffer
-                    .addVertex(pose.pose(), (n + x).toFloat(), (o + y).toFloat(), (p + z).toFloat())
-                    .setColor(red, green, blue, alpha)
-                    .setNormal(pose, q, r, s)
+                    }
+                }
             }
         }
     }

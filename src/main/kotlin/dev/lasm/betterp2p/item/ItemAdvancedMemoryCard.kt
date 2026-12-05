@@ -9,28 +9,31 @@ import dev.lasm.betterp2p.network.ModNetwork
 import dev.lasm.betterp2p.network.data.*
 import dev.lasm.betterp2p.util.p2p.getTypeIndex
 import java.util.Optional
+import java.util.function.Consumer
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
+import net.minecraft.world.item.component.TooltipDisplay
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.Level
 
-object ItemAdvancedMemoryCard :
-    Item(Properties().stacksTo(1).component(BetterP2P.MEMORY_INFO, MemoryInfo())) {
+class ItemAdvancedMemoryCard(properties: Properties) :
+    Item(properties.stacksTo(1).component(BetterP2P.MEMORY_INFO, MemoryInfo())) {
 
     override fun appendHoverText(
         stack: ItemStack,
         context: TooltipContext,
-        list: MutableList<Component>,
-        tooltipFlag: TooltipFlag
+        display: TooltipDisplay,
+        builder: Consumer<Component>,
+        tooltipFlag: TooltipFlag,
     ) {
-        val info = stack.components.get(BetterP2P.MEMORY_INFO.get())!!
-        list.add(
+        val info = stack.getOrDefault(BetterP2P.MEMORY_INFO.get(), MemoryInfo())
+        builder.accept(
             Component.translatable("gui.advanced_memory_card.mode.${info.mode.name.lowercase()}")
         )
     }
@@ -38,18 +41,18 @@ object ItemAdvancedMemoryCard :
     override fun use(
         level: Level,
         player: Player,
-        interactionHand: InteractionHand
-    ): InteractionResultHolder<ItemStack> {
-        if (player.isCrouching && !level.isClientSide) {
-            ClientCache.clear()
-            return InteractionResultHolder.success(player.getItemInHand(interactionHand))
+        interactionHand: InteractionHand,
+    ): InteractionResult {
+        if (player.isCrouching) {
+            if (level.isClientSide) ClientCache.clear()
+            return InteractionResult.SUCCESS
         }
         return super.use(level, player, interactionHand)
     }
 
     override fun useOn(useOnContext: UseOnContext): InteractionResult {
         val w = useOnContext.level
-        val player = useOnContext.player!!
+        val player = useOnContext.player as? ServerPlayer ?: return InteractionResult.PASS
         val stack = useOnContext.itemInHand
         val pos = useOnContext.clickedPos
 
@@ -58,9 +61,9 @@ object ItemAdvancedMemoryCard :
         val te = w.getBlockEntity(pos)
         if (te is IInWorldGridNodeHost && te is IPartHost) {
             val part = te.selectPartWorld(useOnContext.clickLocation).part ?: te.getPart(null)
-            val grid = part?.gridNode?.grid ?: return InteractionResult.FAIL
+            val node = part?.gridNode ?: return InteractionResult.FAIL
 
-            val info = stack.components.get(BetterP2P.MEMORY_INFO.get())!!
+            val info = stack.getOrDefault(BetterP2P.MEMORY_INFO.get(), MemoryInfo())
             val selectedEntry: Optional<P2PLocation>
             val type: Int
             if (part is P2PTunnelPart<*>) {
@@ -71,8 +74,8 @@ object ItemAdvancedMemoryCard :
                 selectedEntry = Optional.empty()
             }
             val info1 = MemoryInfo(selectedEntry, info.frequency, info.mode, info.guiScale, type)
-            stack.update(BetterP2P.MEMORY_INFO, MemoryInfo()) { info -> info1 }
-            ModNetwork.initConnection(player, grid, info1)
+            stack.set(BetterP2P.MEMORY_INFO.get(), info1)
+            ModNetwork.initConnection(player, useOnContext.hand, pos, node, info1)
             return InteractionResult.SUCCESS
         }
 

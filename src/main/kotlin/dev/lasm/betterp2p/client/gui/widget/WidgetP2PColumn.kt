@@ -11,13 +11,13 @@ import dev.lasm.betterp2p.network.packet.C2SUnlinkP2P
 import java.util.function.Consumer
 import kotlin.reflect.KProperty0
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.AbstractWidget
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.narration.NarrationElementOutput
 import net.minecraft.network.chat.Component
-import net.neoforged.neoforge.network.PacketDistributor
+import net.neoforged.neoforge.client.network.ClientPacketDistributor
 
 /**
  * WidgetP2PColumn
@@ -31,7 +31,7 @@ class WidgetP2PColumn(
     y: Int,
     private val selectedInfo: KProperty0<InfoWrapper?>,
     val mode: () -> BetterMemoryCardModes,
-    private var scrollBar: WidgetScrollBar
+    private var scrollBar: WidgetScrollBar,
 ) : AbstractWidget(x, y, 160, 0, Component.empty()) {
 
     val entries: MutableList<WidgetP2PDevice> = mutableListOf()
@@ -65,7 +65,7 @@ class WidgetP2PColumn(
                     { infos.filtered.getOrNull(i + scrollBar.currentScroll) },
                     this,
                     x,
-                    y + i * (P2PEntryConstants.HEIGHT + 1)
+                    y + i * (P2PEntryConstants.HEIGHT + 1),
                 )
             entries.add(widget)
         }
@@ -79,7 +79,12 @@ class WidgetP2PColumn(
         }
     }
 
-    override fun renderWidget(guiGraphics: GuiGraphics, i: Int, j: Int, f: Float) {}
+    override fun extractWidgetRenderState(
+        guiGraphics: GuiGraphicsExtractor,
+        i: Int,
+        j: Int,
+        f: Float,
+    ) {}
 
     override fun updateWidgetNarration(narrationElementOutput: NarrationElementOutput) {}
 
@@ -96,7 +101,7 @@ class WidgetP2PColumn(
             val info: InfoWrapper = renameBar.info!!
 
             renameBar.value = renameBar.value.trim()
-            PacketDistributor.sendToServer(C2SRenameP2P(info.loc, renameBar.value))
+            ClientPacketDistributor.sendToServer(C2SRenameP2P(info.loc, renameBar.value))
         }
         renameBar.visible = false
         renameBar.value = ""
@@ -115,17 +120,16 @@ class WidgetP2PColumn(
         renameBar.x = this.x + 50
         renameBar.value = info.name
         renameBar.isFocused = true
-        renameBar.cursorPosition = 0
+        renameBar.moveCursorToStart(false)
         renameBar.info = info
         gui.focused = renameBar
     }
 
-    override fun onClick(mouseX: Double, mouseY: Double, button: Int) {
-        val clickRenameButton = false
-        if (!clickRenameButton && renameBar.visible) {
+    override fun onClick(event: net.minecraft.client.input.MouseButtonEvent, doubleClick: Boolean) {
+        if (renameBar.visible) {
             finishRename()
         }
-        super.onClick(mouseX, mouseY, button)
+        super.onClick(event, doubleClick)
     }
 
     fun onBindButtonClicked(button: Button, info: InfoWrapper) {
@@ -134,15 +138,16 @@ class WidgetP2PColumn(
         when (mode()) {
             BetterMemoryCardModes.INPUT -> {
                 BetterP2P.logger.debug("Bind {} as input", info.loc)
-                PacketDistributor.sendToServer(C2SLinkP2P(info.loc, infos.selectedEntry!!))
+                ClientPacketDistributor.sendToServer(C2SLinkP2P(info.loc, infos.selectedEntry!!))
             }
             BetterMemoryCardModes.OUTPUT -> {
                 BetterP2P.logger.debug("Bind {} as output", info.loc)
-                PacketDistributor.sendToServer(C2SLinkP2P(infos.selectedEntry!!, info.loc))
+                ClientPacketDistributor.sendToServer(C2SLinkP2P(infos.selectedEntry!!, info.loc))
             }
             BetterMemoryCardModes.COPY -> {
                 val input = findInput(infos.selectedInfo?.frequency)
-                if (input != null) PacketDistributor.sendToServer(C2SLinkP2P(input.loc, info.loc))
+                if (input != null)
+                    ClientPacketDistributor.sendToServer(C2SLinkP2P(input.loc, info.loc))
             }
             else -> {
                 BetterP2P.logger.debug("Somehow bind button was pressed while in UNBIND mode.")
@@ -154,7 +159,7 @@ class WidgetP2PColumn(
     fun onUnbindButtonClicked(button: Button, info: InfoWrapper) {
         button.active = false
         if (info.frequency != 0.toShort()) {
-            PacketDistributor.sendToServer(C2SUnlinkP2P(info.loc, gui.getTypeID()))
+            ClientPacketDistributor.sendToServer(C2SUnlinkP2P(info.loc, gui.getTypeID()))
             info.frequency = 0.toShort()
         }
         gui.onRefresh(null)

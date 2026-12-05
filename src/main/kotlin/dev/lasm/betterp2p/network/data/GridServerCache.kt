@@ -8,271 +8,171 @@ import appeng.util.Platform
 import dev.lasm.betterp2p.BetterP2P
 import dev.lasm.betterp2p.util.p2p.TunnelInfo
 import dev.lasm.betterp2p.util.p2p.getTypeIndex
-import dev.lasm.betterp2p.util.p2p.pleaseSetTheFuckingOutputState
 import dev.lasm.betterp2p.util.p2p.setCustomName
-import java.util.*
+import dev.lasm.betterp2p.util.p2p.setOutputRole
 import net.minecraft.network.chat.Component
-import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.player.Player
 
-/**
- * When the player uses the adv memory card, this is cached on the server side to provide access to
- * the Grid when the player performs actions in the GUI Each player has a list of p2ps that will be
- * sent. These are tracked in [listP2P].
- */
+/** Tunnel list for one open card session. All access takes place on the server thread. */
 class GridServerCache(private val grid: IGrid, val player: Player, var type: Int) {
-    /** The P2P list. On init, this is the full list. */
-    private val listP2P: MutableMap<P2PLocation, P2PTunnelPart<*>> = mutableMapOf()
-
-    /** The dirty P2P list. Updates are accumulated here and sent altogether. */
-    private val dirtyP2P: MutableSet<P2PLocation> = mutableSetOf()
+    private val listP2P = mutableMapOf<P2PLocation, P2PTunnelPart<*>>()
+    private val dirtyP2P = mutableSetOf<P2PLocation>()
 
     init {
-        rebuildList(type)
+        rebuildList()
     }
 
-    /** Refreshes the global p2p list */
-    private fun rebuildList(type: Int) {
-        synchronized(listP2P) {
-            listP2P.clear()
-            dirtyP2P.clear()
-            grid.machineClasses.forEach {
-                // Find all P2P tunnels...
-                if (
-                    P2PTunnelPart::class.java.isAssignableFrom(it) &&
-                        (type == TUNNEL_ANY || BetterP2P.proxy.getP2PFromIndex(type)?.clazz == it)
-                ) {
-                    grid.getMachines(it).forEach { gridNode ->
-                        val p2p = gridNode as P2PTunnelPart<*>
-                        listP2P[p2p.toLoc()] = p2p
-                    }
+    private fun rebuildList() {
+        listP2P.clear()
+        dirtyP2P.clear()
+        grid.machineClasses.forEach { machineClass ->
+            if (
+                P2PTunnelPart::class.java.isAssignableFrom(machineClass) &&
+                    (type == TUNNEL_ANY ||
+                        BetterP2P.proxy.getP2PFromIndex(type)?.clazz == machineClass)
+            ) {
+                grid.getMachines(machineClass).forEach { machine ->
+                    val tunnel = machine as P2PTunnelPart<*>
+                    listP2P[tunnel.toLoc()] = tunnel
                 }
             }
         }
     }
 
-    /**
-     * Refreshes and gets the p2p list of the targeted type If [type] is [TUNNEL_ANY] or invalid,
-     * returns the full list; else filters the list to the targeted type
-     */
     fun retrieveP2PList(): List<P2PInfo> {
-        rebuildList(type)
+        rebuildList()
+        return listP2P.values.map { it.toInfo() }
+    }
 
-        return listP2P.values.mapNotNull {
-            val index = BetterP2P.proxy.getP2PFromClass(it.javaClass)?.index ?: TUNNEL_ANY
-            if (type == TUNNEL_ANY || index == type) {
-                it.toInfo()
-            } else null
+    private fun markDirty(location: P2PLocation, tunnel: P2PTunnelPart<*>) {
+        if (type == TUNNEL_ANY || tunnel.getTypeIndex() == type) {
+            listP2P[location] = tunnel
+            dirtyP2P.add(location)
         }
     }
 
-    /**
-     * Sets the entry to the p2p tunnel and marks it as dirty to be sent in the next network update.
-     * Only p2ps of the currently targeted type can be shown
-     */
-    fun markDirty(key: P2PLocation, p2p: P2PTunnelPart<*>) {
-        synchronized(listP2P) {
-            if (type == TUNNEL_ANY || p2p.getTypeIndex() == type) {
-                listP2P[key] = p2p
-                dirtyP2P.add(key)
-            }
-        }
-    }
-
-    /** Returns the list of P2Ps that are currently marked dirty, and clears the dirty list. */
     fun getP2PUpdates(): List<P2PInfo> {
         val result = dirtyP2P.mapNotNull { listP2P[it]?.toInfo() }
-
         dirtyP2P.clear()
-
         return result
     }
 
-    /**
-     * Link the two P2P tunnels together. Returns the pair of P2P tunnels on success, or null
-     * otherwise.
-     */
+    private fun canEdit(tunnel: P2PTunnelPart<*>): Boolean =
+        !player.isSpectator &&
+            tunnel.host.isInWorld &&
+            tunnel.gridNode?.grid === grid &&
+            tunnel.level.mayInteract(player, tunnel.blockEntity.blockPos)
+
+    private fun editableTunnel(location: P2PLocation): P2PTunnelPart<*>? =
+        listP2P[location]?.takeIf(::canEdit)
+
     fun linkP2P(
-        inputIndex: P2PLocation,
-        outputIndex: P2PLocation
+        inputLocation: P2PLocation,
+        outputLocation: P2PLocation,
     ): Pair<P2PTunnelPart<*>, P2PTunnelPart<*>>? {
-        // If these calls mess up we have bigger problems...
-        val input = listP2P[inputIndex] ?: return null
-        var output = listP2P[outputIndex] ?: return null
+        val input = editableTunnel(inputLocation) ?: return null
+        var output = editableTunnel(outputLocation) ?: return null
+        if (input === output) return null
 
-        // change type if necessary
-        if (input.javaClass != output.javaClass) {
-            output =
-                changeP2PType(output, BetterP2P.proxy.getP2PFromClass(input.javaClass)!!)
-                    ?: return null
-        }
-
-        // Network loop
-        if (input == output) {
-            return null
-        }
-
-        var frequency = input.frequency
-        val cache = P2PService.get(input.gridNode!!.grid)
-
-        // Generate a new frequency if needed
-        if (input.frequency == 0.toShort() || input.isOutput) {
-            frequency = cache.newFrequency()
-        }
-
-        // If tunnel was already bound, unbind that one
-        if (cache.getInput(frequency) != null) {
-            val originalInput = cache.getInput(frequency)
-            if (originalInput != input) {
-                updateP2P(originalInput.toLoc(), originalInput, frequency, true, input.customName)
+        val service = P2PService.get(grid)
+        val frequency =
+            if (input.frequency == 0.toShort() || input.isOutput) {
+                service.newFrequency()
+            } else {
+                input.frequency
             }
+        val competingInput = service.getInput(frequency)?.takeIf { it !== input }
+        if (competingInput != null && !canEdit(competingInput)) return null
+
+        if (input.javaClass != output.javaClass) {
+            val newType = BetterP2P.proxy.getP2PFromClass(input.javaClass) ?: return null
+            output = changeType(output, newType) ?: return null
         }
-
-        // Perform the link
-        val inputResult: P2PTunnelPart<*> =
-            updateP2P(inputIndex, input, frequency, false, input.customName)
-        val outputResult: P2PTunnelPart<*> =
-            updateP2P(outputIndex, output, frequency, true, input.customName)
-
-        return inputResult to outputResult
+        if (competingInput != null) {
+            updateP2P(competingInput, frequency, true, input.customName)
+        }
+        updateP2P(input, frequency, false, input.customName)
+        updateP2P(output, frequency, true, input.customName)
+        return input to output
     }
 
-    fun unlinkP2P(p2pIndex: P2PLocation): P2PTunnelPart<*>? {
-        val tunnel = listP2P[p2pIndex] ?: return null
-        val oldFreq = tunnel.frequency
-        if (oldFreq == 0.toShort()) {
-            return tunnel
-        }
-
-        return updateP2P(p2pIndex, tunnel, 0.toShort(), false, tunnel.customName)
+    fun unlinkP2P(location: P2PLocation): P2PTunnelPart<*>? {
+        val tunnel = editableTunnel(location) ?: return null
+        if (tunnel.frequency != 0.toShort()) updateP2P(tunnel, 0, false, tunnel.customName)
+        return tunnel
     }
 
-    /**
-     * Sets the p2p tunnel to the frequency, output, and custom name. Removes the old one and
-     * replaces it, which lets AE2 trigger the Grid refresh for us (though we need to update the
-     * tunnels ourselves)
-     */
+    fun renameP2P(location: P2PLocation, name: String): Boolean {
+        val tunnel = editableTunnel(location) ?: return false
+        tunnel.setCustomName(name.takeIf(String::isNotBlank)?.let(Component::literal))
+        markDirty(location, tunnel)
+        val input = if (tunnel.isOutput) tunnel.input else tunnel
+        if (input != null) {
+            markDirty(input.toLoc(), input)
+            input.outputs.forEach { markDirty(it.toLoc(), it) }
+        }
+        return true
+    }
+
     private fun updateP2P(
-        key: P2PLocation,
         tunnel: P2PTunnelPart<*>,
         frequency: Short,
         output: Boolean,
-        name: Component?
-    ): P2PTunnelPart<*> {
-        val service = P2PService.get(tunnel.mainNode.grid)
-
-        tunnel.pleaseSetTheFuckingOutputState(output)
+        name: Component?,
+    ) {
+        tunnel.setOutputRole(output)
         tunnel.setCustomName(name)
-
-        service.updateFreq(tunnel, frequency)
-
-        Platform.notifyBlocksOfNeighbors(tunnel.blockEntity.level, tunnel.blockEntity.blockPos)
-        return tunnel
+        val actualGrid = tunnel.gridNode?.grid
+        if (actualGrid != null) {
+            P2PService.get(actualGrid).updateFreq(tunnel, frequency)
+        } else {
+            tunnel.setFrequency(frequency)
+            tunnel.onTunnelNetworkChange()
+        }
+        markDirty(tunnel.toLoc(), tunnel)
+        Platform.notifyBlocksOfNeighbors(tunnel.level, tunnel.blockEntity.blockPos)
     }
 
-    /**
-     * Converts one P2P into the type
-     * @see P2PTunnelPart.onPartActivate
-     */
-    private fun changeP2PType(tunnel: P2PTunnelPart<*>, newType: TunnelInfo): P2PTunnelPart<*>? {
-        if (BetterP2P.proxy.getP2PFromClass(tunnel.javaClass) == newType) {
-            player.displayClientMessage(
-                Component.translatable("gui.advanced_memory_card.error.same_type"),
-                false
+    private fun changeType(tunnel: P2PTunnelPart<*>, newType: TunnelInfo): P2PTunnelPart<*>? {
+        val item = newType.item as? IPartItem<*> ?: return null
+        if (!P2PTunnelPart::class.java.isAssignableFrom(item.partClass)) return null
+        if (tunnel.partItem === item) return tunnel
+
+        val frequency = tunnel.frequency
+        val output = tunnel.isOutput
+        val name = tunnel.customName
+        val replacement =
+            tunnel.host.replacePart(item, tunnel.side, player, InteractionHand.MAIN_HAND)
+                as? P2PTunnelPart<*> ?: return null
+        updateP2P(replacement, frequency, output, name)
+        return replacement
+    }
+
+    fun changeAllP2Ps(location: P2PLocation, newType: TunnelInfo): Boolean {
+        val selected = editableTunnel(location) ?: return false
+        val input = (if (selected.isOutput) selected.input else null) ?: selected
+        if (BetterP2P.proxy.getP2PFromClass(input.javaClass) == newType) {
+            (player as? ServerPlayer)?.sendSystemMessage(
+                Component.translatable("gui.advanced_memory_card.error.same_type")
             )
-            return null
+            return false
         }
-
-        val level = tunnel.blockEntity?.level
-        if (level is ServerLevel) {
-            var newBus: P2PTunnelPart<*>? = null
-            level.server.executeBlocking {
-                val oldOutput: Boolean = tunnel.isOutput
-                val freq = tunnel.frequency
-                // Regular checks
-                Objects.requireNonNull(tunnel.blockEntity)
-                if (newType.stack.item !is IPartItem<*>) {
-                    BetterP2P.logger.error(
-                        "Attempt to assign a invalid type {} to tunnel {}, this shouldn't happen!",
-                        newType,
-                        tunnel.blockEntity
-                    )
-                    return@executeBlocking
-                }
-                val partItem = newType.stack.item as IPartItem<*>
-                if (!P2PTunnelPart::class.java.isAssignableFrom(partItem.partClass)) {
-                    BetterP2P.logger.error(
-                        "Attempt to assign a invalid type {} to tunnel {}, this shouldn't happen!",
-                        partItem.partClass,
-                        tunnel.blockEntity
-                    )
-                    return@executeBlocking
-                }
-
-                newBus = tunnel
-                if (newBus!!.partItem !== partItem) {
-                    val replaced =
-                        tunnel.host.replacePart(
-                            partItem,
-                            tunnel.side,
-                            player,
-                            InteractionHand.MAIN_HAND
-                        )!!
-                            as P2PTunnelPart<*>
-
-                    replaced.pleaseSetTheFuckingOutputState(oldOutput)
-                    replaced.onTunnelNetworkChange()
-
-                    replaced.setFrequency(freq)
-                    newBus = replaced
-                }
-
-                Platform.notifyBlocksOfNeighbors(tunnel.level, tunnel.blockEntity.blockPos)
-            }
-            return newBus
+        val group = listOf(input) + input.outputs
+        if (group.any { !canEdit(it) }) return false
+        val originalTypes = group.map {
+            BetterP2P.proxy.getP2PFromClass(it.javaClass) ?: return false
         }
-
-        return tunnel
-    }
-
-    /** Converts all connected P2Ps to a new type */
-    fun changeAllP2Ps(p2p: P2PLocation, newType: TunnelInfo): Boolean {
-
-        var tunnel = listP2P[p2p] ?: return false
-
-        try {
-            if (tunnel.isOutput && tunnel.getInput() != null) {
-                tunnel = tunnel.getInput()!!
+        val converted = mutableListOf<P2PTunnelPart<*>>()
+        for (tunnel in group) {
+            val replacement = changeType(tunnel, newType)
+            if (replacement == null) {
+                for (i in converted.indices.reversed()) changeType(converted[i], originalTypes[i])
+                return false
             }
-
-            val outputs = tunnel.outputs.toMutableList()
-            /* TODO: static p2p
-            if (newType.clazz.superclass == P2PTunnelPartStatic::class.java) {
-                val amt = outputs.size + 1
-                var hasItems = 0
-                for (stack in player.inventory.mainInventory) {
-                    if (stack?.isItemEqual(newType.stack) == true) {
-                        hasItems += stack.stackSize
-                        if (hasItems >= amt) {
-                            break
-                        }
-                    }
-                }
-                if (hasItems < amt) {
-                    player.addChatMessage(ChatComponentTranslation("gui.advanced_memory_card.error.missing_items", amt, newType.stack.displayName))
-                    return false
-                }
-            }
-             */
-            changeP2PType(tunnel, newType)
-            for (o in outputs) {
-                changeP2PType(o, newType)
-            }
-            return true
-        } catch (e: Exception) {
-            // :P
+            converted.add(replacement)
         }
-        return false
+        return true
     }
 }

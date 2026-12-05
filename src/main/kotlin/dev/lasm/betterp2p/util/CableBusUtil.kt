@@ -30,7 +30,7 @@ fun getPart(w: BlockGetter, pos: BlockPos, hitResult: HitResult): IPart? {
 }
 
 val AEBasePart.facingPos: BlockPos?
-    get() = host?.location?.pos?.offset(side?.normal ?: Direction.UP.normal)
+    get() = host?.location?.pos?.relative(side ?: Direction.UP)
 
 val AEBasePart.facingTile: BlockEntity?
     get() {

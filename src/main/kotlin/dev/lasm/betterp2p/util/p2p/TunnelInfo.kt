@@ -1,21 +1,20 @@
 package dev.lasm.betterp2p.util.p2p
 
 import appeng.parts.p2p.P2PTunnelPart
-import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.item.ItemStack
+import net.minecraft.resources.Identifier
+import net.minecraft.world.item.Item
 
 /** Common tunnel info to be used on server */
 open class TunnelInfo(
     val index: Int,
-    val stack: ItemStack,
-    val clazz: Class<out P2PTunnelPart<*>>
+    val item: Item,
+    val clazz: Class<out P2PTunnelPart<*>>,
 ) {
-    val dispName: Component =
-        stack.displayName ?: Component.literal("<Unknown P2P Type>").withStyle(ChatFormatting.RED)
+    val dispName: Component = Component.translatable(item.descriptionId)
+
     override fun toString(): String {
-        return "TunnelInfo(index=$index, stack=$stack, clazz=$clazz, dispName='${dispName.string}')"
+        return "TunnelInfo(index=$index, item=$item, clazz=$clazz, dispName='${dispName.string}')"
     }
 }
 
@@ -25,10 +24,10 @@ open class TunnelInfo(
  */
 class ClientTunnelInfo(
     index: Int,
-    stack: ItemStack,
+    item: Item,
     clazz: Class<out P2PTunnelPart<*>>,
-    val icon: () -> ResourceLocation
-) : TunnelInfo(index, stack, clazz) {
+    val icon: () -> Identifier,
+) : TunnelInfo(index, item, clazz) {
     override fun toString(): String {
         return "ClientTunnelInfo(icon=${icon()}) ${super.toString()}"
     }

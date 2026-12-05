@@ -1,6 +1,7 @@
 {
   "pack": {
-    "description": "Example Mod",
-    "pack_format": 15
+    "description": "Better P2P",
+    "min_format": [84, 0],
+    "max_format": [101, 1]
   }
 }

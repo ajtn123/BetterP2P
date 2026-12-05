@@ -3,39 +3,33 @@ package dev.lasm.betterp2p.client.gui.widget
 import appeng.parts.p2p.FluidP2PTunnelPart
 import appeng.parts.p2p.MEP2PTunnelPart
 import appeng.parts.p2p.RedstoneP2PTunnelPart
-import com.mojang.blaze3d.systems.RenderSystem
 import dev.lasm.betterp2p.BetterP2P
 import dev.lasm.betterp2p.client.gui.GuiAdvancedMemoryCard
 import dev.lasm.betterp2p.client.gui.drawBlockIcon
+import dev.lasm.betterp2p.client.gui.isClicked
 import dev.lasm.betterp2p.network.data.TUNNEL_ANY
 import dev.lasm.betterp2p.network.packet.C2SRefreshP2PList
 import dev.lasm.betterp2p.util.p2p.ClientTunnelInfo
 import kotlin.reflect.KProperty0
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.MutableComponent
-import net.neoforged.neoforge.network.PacketDistributor
+import net.neoforged.neoforge.client.network.ClientPacketDistributor
 
 private const val s = "gui.advanced_memory_card.types.filtered"
 
 class P2PTypeButton(
     val type: KProperty0<ClientTunnelInfo?>,
     onPress: OnPress,
-    private val onSecondaryPress: OnPress
+    private val onSecondaryPress: OnPress,
 ) : IconButton(0, 0, onPress), ITypeReceiver {
     init {
         updateHoverText()
     }
 
     val types = BetterP2P.proxy.getP2PTypeList()
-    var index =
-        if (type.get() != null) {
-            types.first { it.index == type.get()?.index }.index
-        } else {
-            types.size
-        }
     private val me =
         BetterP2P.proxy.getP2PFromClass(MEP2PTunnelPart::class.java) as ClientTunnelInfo
     private val fluid =
@@ -44,25 +38,22 @@ class P2PTypeButton(
         BetterP2P.proxy.getP2PFromClass(RedstoneP2PTunnelPart::class.java) as ClientTunnelInfo
 
     fun nextType(reverse: Boolean): ClientTunnelInfo? {
-        return if (reverse) {
-            index = (index - 1).rem(types.size + 1)
-            types.getOrNull(index) as? ClientTunnelInfo
-        } else {
-            index = (index + 1).rem(types.size + 1)
-            types.getOrNull(index) as? ClientTunnelInfo
-        }
+        val current = types.indexOfFirst { it.index == type.get()?.index }
+        val index = if (current >= 0) current else types.size
+        val step = if (reverse) -1 else 1
+        return types.getOrNull(Math.floorMod(index + step, types.size + 1)) as? ClientTunnelInfo
     }
 
-    override fun mouseClicked(d: Double, e: Double, i: Int): Boolean {
+    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         if (!this.active || !this.visible) {
             return false
         }
-        if ((clicked(d, e))) {
-            if (i == 0) {
+        if (isClicked(event.x(), event.y())) {
+            if (event.button() == 0) {
                 this.playDownSound(Minecraft.getInstance().soundManager)
-                this.onClick(d, e)
+                this.onClick(event, doubleClick)
                 return true
-            } else if (i == 1) {
+            } else if (event.button() == 1) {
                 this.playDownSound(Minecraft.getInstance().soundManager)
                 this.onSecondaryPress.onPress(this)
                 return true
@@ -71,10 +62,13 @@ class P2PTypeButton(
         return false
     }
 
-    override fun renderWidget(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partial: Float) {
-        RenderSystem.enableBlend()
-        RenderSystem.enableDepthTest()
-        renderBackground(guiGraphics, mouseY, mouseY, partial)
+    override fun extractContents(
+        guiGraphics: GuiGraphicsExtractor,
+        mouseX: Int,
+        mouseY: Int,
+        partial: Float,
+    ) {
+        renderBackground(guiGraphics, mouseX, mouseY, partial)
 
         if (type.get() != null) {
             drawBlockIcon(
@@ -83,7 +77,7 @@ class P2PTypeButton(
                 x = this.x + 2,
                 y = this.y + 2,
                 width = 28,
-                height = 28
+                height = 28,
             )
         } else {
             drawBlockIcon(
@@ -92,7 +86,7 @@ class P2PTypeButton(
                 x = this.x + 12,
                 y = this.y + 12,
                 width = 18,
-                height = 18
+                height = 18,
             )
             drawBlockIcon(
                 guiGraphics,
@@ -100,7 +94,7 @@ class P2PTypeButton(
                 x = this.x + 7,
                 y = this.y + 7,
                 width = 18,
-                height = 18
+                height = 18,
             )
             drawBlockIcon(
                 guiGraphics,
@@ -108,7 +102,7 @@ class P2PTypeButton(
                 x = this.x + 2,
                 y = this.y + 2,
                 width = 18,
-                height = 18
+                height = 18,
             )
         }
     }
@@ -118,21 +112,19 @@ class P2PTypeButton(
             if (type.get() == null) {
                 Component.translatable(
                     "gui.advanced_memory_card.types.filtered",
-                    Component.translatable("gui.advanced_memory_card.types.any")
+                    Component.translatable("gui.advanced_memory_card.types.any"),
                 )
             } else {
                 Component.translatable(
                     "gui.advanced_memory_card.types.filtered",
-                    (type.get()!!.stack.displayName as MutableComponent).withStyle(
-                        ChatFormatting.GREEN
-                    ),
+                    type.get()!!.dispName.copy().withStyle(ChatFormatting.GREEN),
                 )
             }
     }
 
     fun commitType() {
         updateHoverText()
-        PacketDistributor.sendToServer(C2SRefreshP2PList(type.get()?.index ?: TUNNEL_ANY))
+        ClientPacketDistributor.sendToServer(C2SRefreshP2PList(type.get()?.index ?: TUNNEL_ANY))
         playDownSound(Minecraft.getInstance().soundManager)
     }
 
@@ -140,6 +132,7 @@ class P2PTypeButton(
         val screen = Minecraft.getInstance().screen
         if (screen is GuiAdvancedMemoryCard) {
             screen.closeTypeSelector(type)
+            updateHoverText()
         }
     }
 }

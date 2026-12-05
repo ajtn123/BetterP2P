@@ -14,7 +14,7 @@ import kotlin.reflect.KProperty0
 class InfoList(
     initList: Collection<InfoWrapper>,
     private val search: KProperty0<String>,
-    private val mode: KProperty0<BetterMemoryCardModes>
+    private val mode: KProperty0<BetterMemoryCardModes>,
 ) {
 
     /** The master map, acts as the source of truth for all items in this list. */
@@ -33,13 +33,7 @@ class InfoList(
         get() = search.get()
 
     val selectedInfo: InfoWrapper?
-        get() {
-            return if (selectedEntry == null) {
-                null
-            } else {
-                masterMap[selectedEntry!!]
-            }
-        }
+        get() = selectedEntry?.let(masterMap::get)
 
     var selectedEntry: P2PLocation? = null
 
@@ -136,7 +130,7 @@ class InfoList(
         scrollbar.setRange(
             0,
             masterMap.size.coerceIn(0, (masterMap.size - numEntries).coerceAtLeast(0)),
-            23
+            23,
         )
     }
 
@@ -151,11 +145,11 @@ class InfoList(
         scrollbar.setRange(
             0,
             masterMap.size.coerceIn(0, (masterMap.size - numEntries).coerceAtLeast(0)),
-            23
+            23,
         )
     }
 
     fun select(which: P2PLocation?) {
-        selectedEntry = masterMap.getOrDefault(which, null)?.loc
+        selectedEntry = which
     }
 }

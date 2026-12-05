@@ -6,15 +6,13 @@
 
 An advanced tool for AE2, to manage P2P networks.
 
-Supports both **1.20.1 Fabric and Forge!**
+This branch targets Minecraft **26.1.2** with **NeoForge 26.1.2.130**. Install Applied Energistics 2 **26.1.14-beta** and Kotlin for Forge **6.5.0** on the client and server.
 
-**Fabric**: Requires [Architectury API (fabric)](https://modrinth.com/mod/architectury-api/versions?g=1.20.1&l=fabric), [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin/versions?g=1.20.1)
+See the [Better P2P manual](https://lasmgratel.github.io/BetterP2P-Manual/) for the Advanced Memory Card controls and tunnel management.
 
-**Forge**: Requires [Architectury API (forge)](https://modrinth.com/mod/architectury-api/versions?g=1.20.1&l=forge), [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge/versions?l=forge&g=1.20.1)
+## Development
 
-**Please choose the corrent corresponding dependencies for your mod loader!**
-
-Documentation is now available to read: <https://lasmgratel.github.io/BetterP2P-Manual/>
+Use JDK 25 and run `./gradlew build runGameTestServer` or `gradlew.bat build runGameTestServer` on Windows. The packaged mod is under `build/libs/`. The GameTest assembles a live AE2 grid and checks discovery, linking, renaming, type conversion, unlinking, card crafting, and data serialization.
 
 ## Older Versions
 

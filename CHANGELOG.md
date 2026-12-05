@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Ported the Advanced Memory Card and AE2 tunnel management to Minecraft 26.1.2 and NeoForge.
+
+### Fixed
+
+- P2P requests use the current server-side card session and validate tunnel edits against its AE2 grid.
+
 ## [1.5.2] - 2025-10-23
 
 ### Fixed

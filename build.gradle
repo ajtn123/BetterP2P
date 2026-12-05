@@ -1,65 +1,89 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id 'net.neoforged.gradle.userdev' version '7.0.192'
-    id 'org.jetbrains.kotlin.jvm' version "2.2.20"
+    id 'net.neoforged.moddev' version '2.0.149'
+    id 'org.jetbrains.kotlin.jvm' version '2.3.20'
     id 'com.diffplug.spotless-changelog' version "3.0.2"
-    id 'com.diffplug.spotless' version '6.21.0'
-    id 'com.palantir.git-version' version '3.0.0'
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'dev.lasm.betterp2p'
-version = '1.5.2'
+version = '1.5.3+mc26.1.2'
 
 base.archivesName = project.name
 
 java {
     withSourcesJar()
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
-compileKotlin.compilerOptions.jvmTarget = JvmTarget.JVM_21
+compileKotlin.compilerOptions.jvmTarget = JvmTarget.JVM_25
 
-runs {
-    configureEach {
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-        systemProperty 'forge.logging.console.level', 'debug'
+sourceSets {
+    gameTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
 
-        modSource project.sourceSets.main
+configurations {
+    gameTestImplementation.extendsFrom implementation
+}
+
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo(sourceSets.gameTest)
+
+    mods {
+        betterp2p {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gameTest
+        }
     }
 
-    client {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.name
-    }
+    runs {
+        configureEach {
+            gameDirectory = file("run/${name}")
+        }
 
-    server {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.name
-        argument '--nogui'
-    }
+        client {
+            client()
+        }
 
-    gameTestServer {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.name
-    }
+        server {
+            server()
+            programArgument '--nogui'
+        }
 
-    data {
-        arguments.addAll '--mod', project.name, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        gameTestServer {
+            type = 'gameTestServer'
+            programArguments.addAll '--tests', 'betterp2p:*', '--report', 'gametest-report.xml'
+        }
     }
+}
+
+tasks.named('downloadAssets', net.neoforged.nfrtgradle.DownloadAssets) {
+    javaExecutable = javaToolchains.launcherFor(java.toolchain).map { it.executablePath.asFile.absolutePath }
 }
 
 repositories {
-    maven { url = "https://maven.parchmentmc.org" } // Parchment mappings
-    // KFF
+    mavenCentral()
     maven {
-        name "Kotlin for Forge"
-        url "https://thedarkcolour.github.io/KotlinForForge/"
+        name 'Kotlin for Forge'
+        url 'https://thedarkcolour.github.io/KotlinForForge/'
+        content { includeGroup 'thedarkcolour' }
     }
 }
 
 dependencies {
-    implementation "net.neoforged:neoforge:${neo_version}"
     implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
-    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib'
-    implementation 'thedarkcolour:kotlinforforge-neoforge:5.10.0'
+    implementation "thedarkcolour:kotlinforforge-neoforge:${kff_version}"
+}
+
+tasks.named('jar', Jar) {
+    from('LICENSE') {
+        into 'META-INF'
+    }
 }
 
 spotless {
@@ -89,7 +113,7 @@ spotless {
     kotlin {
         target 'src/*/kotlin/**/*.kt'
         toggleOffOn()
-        ktfmt('0.39').kotlinlangStyle()
+        ktfmt('0.64').kotlinlangStyle()
         trimTrailingWhitespace()
         endWithNewline()
     }
@@ -108,7 +132,8 @@ tasks.withType(ProcessResources).configureEach {
         mod_version            : project.version,
         mod_authors            : mod_authors,
         mod_description        : mod_description,
-        ae2_version            : ae2_version
+        ae2_version            : ae2_version,
+        kff_version            : kff_version
     ]
     inputs.properties replaceProperties
 
