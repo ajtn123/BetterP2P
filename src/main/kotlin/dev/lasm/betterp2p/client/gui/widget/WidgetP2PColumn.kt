@@ -138,7 +138,7 @@ class WidgetP2PColumn(
         when (mode()) {
             BetterMemoryCardModes.INPUT -> {
                 BetterP2P.logger.debug("Bind {} as input", info.loc)
-                ClientPacketDistributor.sendToServer(C2SLinkP2P(info.loc, infos.selectedEntry!!))
+                ClientPacketDistributor.sendToServer(C2SLinkP2P(info.loc, infos.selectedEntry!!, true))
             }
             BetterMemoryCardModes.OUTPUT -> {
                 BetterP2P.logger.debug("Bind {} as output", info.loc)

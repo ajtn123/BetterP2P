@@ -24,7 +24,7 @@ object ModNetwork {
     private val playerState = mutableMapOf<UUID, PlayerRequest>()
 
     fun registerNetwork(event: RegisterPayloadHandlersEvent) {
-        val registrar = event.registrar("2")
+        val registrar = event.registrar("3")
         registrar.playToClient(S2CUpdateP2P.TYPE, S2CUpdateP2P.STREAM_CODEC)
         registrar.playToServer(C2SLinkP2P.TYPE, C2SLinkP2P.STREAM_CODEC, ServerLinkP2PHandler)
         registrar.playToServer(

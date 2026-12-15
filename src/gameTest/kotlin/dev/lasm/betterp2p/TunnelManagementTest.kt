@@ -46,6 +46,7 @@ object TunnelManagementTest {
         helper.setBlock(inputPos.below(), AEBlocks.CREATIVE_ENERGY_CELL.block())
         val input = placeTunnel(helper, inputPos, Direction.WEST)
         val output = placeTunnel(helper, outputPos, Direction.EAST)
+        val second = placeTunnel(helper, inputPos.south(), Direction.SOUTH)
 
         helper
             .startSequence()
@@ -59,7 +60,7 @@ object TunnelManagementTest {
                 val inputLoc = input.toLoc()
                 val outputLoc = output.toLoc()
                 val discovered = cache.retrieveP2PList()
-                helper.assertTrue(discovered.size == 2, "Both P2P tunnels must be discovered")
+                helper.assertTrue(discovered.size == 3, "All P2P tunnels must be discovered")
 
                 helper.assertTrue(
                     cache.linkP2P(inputLoc, outputLoc) != null,
@@ -74,13 +75,20 @@ object TunnelManagementTest {
                     "Linking must assign input and output roles",
                 )
                 helper.assertTrue(
+                    cache.linkP2P(second.toLoc(), outputLoc, true) != null &&
+                        !second.isOutput && !input.isOutput && second.frequency == input.frequency,
+                    "Adding an input must preserve the existing input",
+                )
+                helper.assertTrue(
                     cache.renameP2P(inputLoc, "Fixture link"),
                     "The linked input must be renameable",
                 )
                 helper.assertTrue(
-                    input.getCustomName()?.string == "Fixture link",
-                    "The input must keep its new name",
+                    listOf(input, second, output).all { it.getCustomName()?.string == "Fixture link" },
+                    "Rename every member of the frequency",
                 )
+                cache.unlinkP2P(second.toLoc())
+                helper.assertTrue(output.input === input, "Restore the surviving input")
 
                 val redstone =
                     checkNotNull(BetterP2P.proxy.getP2PFromClass(RedstoneP2PTunnelPart::class.java))
@@ -90,11 +98,11 @@ object TunnelManagementTest {
                 )
                 val converted = cache.retrieveP2PList()
                 helper.assertTrue(
-                    converted.size == 2 && converted.all { it.type == redstone.index },
+                    converted.count { it.type == redstone.index } == 2,
                     "Both converted tunnels must be discovered as redstone",
                 )
                 helper.assertTrue(
-                    converted.map { it.frequency }.distinct().size == 1,
+                    converted.filter { it.type == redstone.index }.map { it.frequency }.distinct().size == 1,
                     "Conversion must preserve the linked frequency",
                 )
                 helper.assertTrue(
@@ -105,7 +113,7 @@ object TunnelManagementTest {
                 checkCardAndCodecs(
                     helper,
                     MemoryInfo(Optional.of(inputLoc), input.frequency, type = redstone.index),
-                    converted.first(),
+                    converted.first { it.type == redstone.index },
                 )
             }
             .thenSucceed()

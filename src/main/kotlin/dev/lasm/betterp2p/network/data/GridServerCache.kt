@@ -43,7 +43,32 @@ class GridServerCache(private val grid: IGrid, val player: Player, var type: Int
 
     fun retrieveP2PList(): List<P2PInfo> {
         rebuildList()
+        listP2P.values.filter { !it.isOutput && it.frequency != 0.toShort() }
+            .groupBy { it.frequency }.forEach { (frequency, inputs) ->
+                restoreRegistration(frequency, inputs)
+            }
         return listP2P.values.map { it.toInfo() }
+    }
+
+    private fun members(tunnel: P2PTunnelPart<*>): List<P2PTunnelPart<*>> =
+        if (tunnel.frequency == 0.toShort()) listOf(tunnel)
+        else listP2P.values.filter { it.gridNode?.grid === grid && it.frequency == tunnel.frequency }
+
+    // Stock AE2 indexes one input. Keep the card compatible with it and the GTO multimap.
+    private fun restoreRegistration(frequency: Short, inputs: List<P2PTunnelPart<*>>) {
+        val service = P2PService.get(grid)
+        if (inputs.isNotEmpty() && service.getInput(frequency) !in inputs) {
+            service.updateFreq(inputs.first(), frequency)
+        }
+    }
+
+    private fun repair(frequency: Short) {
+        if (frequency == 0.toShort()) return
+        val inputs = listP2P.values.filter {
+            it.frequency == frequency && !it.isOutput && it.gridNode?.grid === grid
+        }
+        restoreRegistration(frequency, inputs)
+        inputs.forEach { it.onTunnelNetworkChange() }
     }
 
     private fun markDirty(location: P2PLocation, tunnel: P2PTunnelPart<*>) {
@@ -71,47 +96,45 @@ class GridServerCache(private val grid: IGrid, val player: Player, var type: Int
     fun linkP2P(
         inputLocation: P2PLocation,
         outputLocation: P2PLocation,
+        addInput: Boolean = false,
     ): Pair<P2PTunnelPart<*>, P2PTunnelPart<*>>? {
-        val input = editableTunnel(inputLocation) ?: return null
-        var output = editableTunnel(outputLocation) ?: return null
-        if (input === output) return null
-
-        val service = P2PService.get(grid)
-        val frequency =
-            if (input.frequency == 0.toShort() || input.isOutput) {
-                service.newFrequency()
-            } else {
-                input.frequency
+        val anchor = editableTunnel(if (addInput) outputLocation else inputLocation) ?: return null
+        var target = editableTunnel(if (addInput) inputLocation else outputLocation) ?: return null
+        if (anchor === target) return null
+        val previous = target.frequency
+        if (anchor.javaClass != target.javaClass) {
+            val newType = BetterP2P.proxy.getP2PFromClass(anchor.javaClass) ?: return null
+            target = changeType(target, newType) ?: return null
+        }
+        val frequency = if (anchor.frequency == 0.toShort()) {
+            P2PService.get(grid).newFrequency().also {
+                updateP2P(anchor, it, addInput, anchor.customName)
             }
-        val competingInput = service.getInput(frequency)?.takeIf { it !== input }
-        if (competingInput != null && !canEdit(competingInput)) return null
-
-        if (input.javaClass != output.javaClass) {
-            val newType = BetterP2P.proxy.getP2PFromClass(input.javaClass) ?: return null
-            output = changeType(output, newType) ?: return null
-        }
-        if (competingInput != null) {
-            updateP2P(competingInput, frequency, true, input.customName)
-        }
-        updateP2P(input, frequency, false, input.customName)
-        updateP2P(output, frequency, true, input.customName)
-        return input to output
+        } else anchor.frequency
+        updateP2P(target, frequency, !addInput, anchor.customName)
+        if (previous != frequency) repair(previous)
+        repair(frequency)
+        return if (addInput) target to anchor else anchor to target
     }
 
     fun unlinkP2P(location: P2PLocation): P2PTunnelPart<*>? {
         val tunnel = editableTunnel(location) ?: return null
-        if (tunnel.frequency != 0.toShort()) updateP2P(tunnel, 0, false, tunnel.customName)
+        val previous = tunnel.frequency
+        if (previous != 0.toShort()) {
+            updateP2P(tunnel, 0, false, tunnel.customName)
+            repair(previous)
+        }
         return tunnel
     }
 
     fun renameP2P(location: P2PLocation, name: String): Boolean {
         val tunnel = editableTunnel(location) ?: return false
-        tunnel.setCustomName(name.takeIf(String::isNotBlank)?.let(Component::literal))
-        markDirty(location, tunnel)
-        val input = if (tunnel.isOutput) tunnel.input else tunnel
-        if (input != null) {
-            markDirty(input.toLoc(), input)
-            input.outputs.forEach { markDirty(it.toLoc(), it) }
+        val group = members(tunnel)
+        if (group.any { !canEdit(it) }) return false
+        val customName = name.takeIf(String::isNotBlank)?.let(Component::literal)
+        for (member in group) {
+            member.setCustomName(customName)
+            markDirty(member.toLoc(), member)
         }
         return true
     }
@@ -159,7 +182,7 @@ class GridServerCache(private val grid: IGrid, val player: Player, var type: Int
             )
             return false
         }
-        val group = listOf(input) + input.outputs
+        val group = members(selected)
         if (group.any { !canEdit(it) }) return false
         val originalTypes = group.map {
             BetterP2P.proxy.getP2PFromClass(it.javaClass) ?: return false

@@ -5,11 +5,12 @@ import dev.lasm.betterp2p.network.ModNetwork
 import dev.lasm.betterp2p.network.data.P2PLocation
 import io.netty.buffer.ByteBuf
 import net.minecraft.network.codec.StreamCodec
+import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload
 import net.minecraft.resources.Identifier
 import net.neoforged.neoforge.network.handling.IPayloadContext
 
-class C2SLinkP2P(val input: P2PLocation, val output: P2PLocation) : IC2SMessage {
+class C2SLinkP2P(val input: P2PLocation, val output: P2PLocation, val addInput: Boolean = false) : IC2SMessage {
 
     override fun type(): CustomPacketPayload.Type<out CustomPacketPayload> = TYPE
 
@@ -24,6 +25,8 @@ class C2SLinkP2P(val input: P2PLocation, val output: P2PLocation) : IC2SMessage 
                 C2SLinkP2P::input,
                 P2PLocation.STREAM_CODEC,
                 C2SLinkP2P::output,
+                ByteBufCodecs.BOOL,
+                C2SLinkP2P::addInput,
                 ::C2SLinkP2P,
             )
     }
@@ -32,7 +35,7 @@ class C2SLinkP2P(val input: P2PLocation, val output: P2PLocation) : IC2SMessage 
 val ServerLinkP2PHandler: ((C2SLinkP2P, IPayloadContext) -> Unit) =
     { message: C2SLinkP2P, ctx: IPayloadContext ->
         ModNetwork.connection(ctx.player())?.also { state ->
-            val result = state.gridCache.linkP2P(message.input, message.output)
+            val result = state.gridCache.linkP2P(message.input, message.output, message.addInput)
 
             if (result != null) {
                 ModNetwork.requestP2PUpdate(ctx.player())

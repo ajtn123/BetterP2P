@@ -103,7 +103,9 @@ class WidgetP2PDevice(
                 bindButton.visible =
                     info.loc != selectedInfo!!.loc &&
                         (selectedInfo!!.frequency == 0.toShort() ||
-                            info.frequency != selectedInfo!!.frequency)
+                            info.frequency != selectedInfo!!.frequency ||
+                            (mode == BetterMemoryCardModes.INPUT && info.output) ||
+                            (mode == BetterMemoryCardModes.OUTPUT && !info.output))
                 bindButton.active = bindButton.visible
                 unbindButton.visible = false
             }

@@ -76,7 +76,12 @@ repositories {
 }
 
 dependencies {
-    implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    if (providers.gradleProperty('gtoAe2Jar').isPresent()) {
+        implementation files(providers.gradleProperty('gtoAe2Jar').get())
+        runtimeOnly "org.appliedenergistics:guideme:26.1.17-beta"
+    } else {
+        implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    }
     implementation "thedarkcolour:kotlinforforge-neoforge:${kff_version}"
 }
 
