@@ -69,8 +69,8 @@ tasks.named('downloadAssets', net.neoforged.nfrtgradle.DownloadAssets) {
 repositories {
     mavenCentral()
     maven {
-        name 'Kotlin for Forge'
-        url 'https://thedarkcolour.github.io/KotlinForForge/'
+        name = 'Kotlin for Forge'
+        url = 'https://thedarkcolour.github.io/KotlinForForge/'
         content { includeGroup 'thedarkcolour' }
     }
 }
