@@ -14,4 +14,6 @@ An [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energis
 * The AE2UEL team for [Betterer P2P](https://www.curseforge.com/minecraft/mc-mods/betterer-p2p), which inspired the 1.20 features
 * firenoo for major revisions, dyedquartz and heisluft for their contributions, and PneumaticCraft for the block outline code
 
+The [notices](NOTICE.md) say what GTOCEuM changed.
+
 Thanks to all of the [contributors](https://github.com/LasmGratel/BetterP2P/graphs/contributors)!

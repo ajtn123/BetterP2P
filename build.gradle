@@ -87,7 +87,10 @@ tasks.named('processResources', ProcessResources) {
 }
 
 tasks.named('jar', Jar) {
-    from('LICENSE') { into 'META-INF' }
+    from('NOTICE.md') { into 'META-INF' }
+    into('META-INF/LICENSES') {
+        from('LICENSE') { rename { 'GPL-3.0.txt' } }
+    }
 }
 
 spotless {

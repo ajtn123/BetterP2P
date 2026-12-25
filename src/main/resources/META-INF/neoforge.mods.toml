@@ -1,7 +1,7 @@
 modLoader = "kotlinforforge"
 loaderVersion = "${loader_version_range}"
 issueTrackerURL = "https://github.com/LasmGratel/BetterP2P/issues"
-license = "GPL-3.0"
+license = "GPL-3.0-only"
 
 [[mods]]
 modId = "${mod_id}"
