@@ -9,7 +9,7 @@ An [Applied Energistics 2](https://github.com/AppliedEnergistics/Applied-Energis
 ## Licensing & Credits
 
 * [BetterP2P](https://github.com/LasmGratel/BetterP2P) by LasmGratel and contributors
-  - [![License](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
+  - [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 * GlodBlock for the original 1.7.10 port and the [GTNH team](https://github.com/GTNewHorizons/BetterP2P) for maintaining it
 * The AE2UEL team for [Betterer P2P](https://www.curseforge.com/minecraft/mc-mods/betterer-p2p), which inspired the 1.20 features
 * firenoo for major revisions, dyedquartz and heisluft for their contributions, and PneumaticCraft for the block outline code
