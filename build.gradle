@@ -1,33 +1,47 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     id 'net.neoforged.moddev' version "${moddev_version}"
     id 'org.jetbrains.kotlin.jvm' version '2.3.20'
-    id 'com.diffplug.spotless-changelog' version "3.0.2"
     id 'com.diffplug.spotless' version '8.12.0'
+    id 'com.diffplug.spotless-changelog' version '3.0.2'
 }
 
 group = 'dev.lasm.betterp2p'
-version = '1.5.3+mc26.1.2'
-
-base.archivesName = project.name
+version = mod_version
 
 java {
-    withSourcesJar()
     toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
 }
 
-compileKotlin.compilerOptions.jvmTarget = JvmTarget.JVM_25
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://thedarkcolour.github.io/KotlinForForge/'
+        content { includeGroup 'thedarkcolour' }
+    }
+}
 
 sourceSets {
     gameTest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        compileClasspath += main.output
+        runtimeClasspath += main.output
     }
 }
 
 configurations {
     gameTestImplementation.extendsFrom implementation
+}
+
+dependencies {
+    implementation "thedarkcolour:kotlinforforge-neoforge:${kff_version}"
+    // -PgtoAe2Jar=<path> tests against a built AE2 GTO Edition instead of the released AE2.
+    def gtoAe2 = providers.gradleProperty('gtoAe2Jar')
+    if (gtoAe2.isPresent()) {
+        implementation files(gtoAe2.get())
+        runtimeOnly 'org.appliedenergistics:guideme:26.1.17-beta'
+    } else {
+        implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
+    }
 }
 
 neoForge {
@@ -45,16 +59,13 @@ neoForge {
         configureEach {
             gameDirectory = file("run/${name}")
         }
-
         client {
             client()
         }
-
         server {
             server()
             programArgument '--nogui'
         }
-
         gameTestServer {
             type = 'gameTestServer'
             programArguments.addAll '--tests', 'betterp2p:*', '--report', 'gametest-report.xml'
@@ -62,58 +73,29 @@ neoForge {
     }
 }
 
-tasks.named('downloadAssets', net.neoforged.nfrtgradle.DownloadAssets) {
-    javaExecutable = javaToolchains.launcherFor(java.toolchain).map { it.executablePath.asFile.absolutePath }
+tasks.named('downloadAssets') {
+    // ModDevGradle defaults this tool to Java 21. Use the project's JDK.
+    javaExecutable = javaToolchains.launcherFor(java.toolchain).map { it.executablePath.toString() }
 }
 
-repositories {
-    mavenCentral()
-    maven {
-        name = 'Kotlin for Forge'
-        url = 'https://thedarkcolour.github.io/KotlinForForge/'
-        content { includeGroup 'thedarkcolour' }
-    }
-}
-
-dependencies {
-    if (providers.gradleProperty('gtoAe2Jar').isPresent()) {
-        implementation files(providers.gradleProperty('gtoAe2Jar').get())
-        runtimeOnly "org.appliedenergistics:guideme:26.1.17-beta"
-    } else {
-        implementation "org.appliedenergistics:appliedenergistics2:${ae2_version}"
-    }
-    implementation "thedarkcolour:kotlinforforge-neoforge:${kff_version}"
+tasks.named('processResources', ProcessResources) {
+    def metadata = ['mod_version', 'mod_name', 'mod_authors', 'mod_description', 'minecraft_version_range', 'neo_version_range',
+                    'loader_version_range', 'ae2_version', 'kff_version'].collectEntries { [it, project.property(it)] }
+    metadata.mod_id = project.name
+    inputs.properties metadata
+    filesMatching('META-INF/neoforge.mods.toml') { expand metadata }
 }
 
 tasks.named('jar', Jar) {
-    from('LICENSE') {
-        into 'META-INF'
-    }
+    from('LICENSE') { into 'META-INF' }
 }
 
 spotless {
-    encoding 'UTF-8'
-
     format 'misc', {
         target '.gitignore'
-
         trimTrailingWhitespace()
         indentWithSpaces(4)
         endWithNewline()
-    }
-    java {
-        target 'src/main/java/**/*.java', 'src/test/java/**/*.java' // exclude api as they are not our files
-        def orderFile = rootProject.file('spotless/spotless.importorder')
-        def formatFile = rootProject.file('spotless/spotless.eclipseformat.xml')
-
-        toggleOffOn()
-        importOrderFile(orderFile)
-        removeUnusedImports()
-        endWithNewline()
-        indentWithTabs(2)
-        indentWithSpaces(4)
-        //noinspection GroovyAssignabilityCheck
-        eclipse('4.19').configFile(formatFile)
     }
     kotlin {
         target 'src/*/kotlin/**/*.kt'
@@ -121,29 +103,6 @@ spotless {
         ktfmt('0.64').kotlinlangStyle()
         trimTrailingWhitespace()
         endWithNewline()
-    }
-}
-
-tasks.withType(ProcessResources).configureEach {
-    var replaceProperties = [
-        minecraft_version      : minecraft_version,
-        minecraft_version_range: minecraft_version_range,
-        neo_version            : neo_version,
-        neo_version_range      : neo_version_range,
-        loader_version_range   : loader_version_range,
-        mod_id                 : project.name,
-        mod_name               : mod_name,
-        mod_license            : mod_license,
-        mod_version            : project.version,
-        mod_authors            : mod_authors,
-        mod_description        : mod_description,
-        ae2_version            : ae2_version,
-        kff_version            : kff_version
-    ]
-    inputs.properties replaceProperties
-
-    filesMatching(['META-INF/neoforge.mods.toml']) {
-        expand replaceProperties
     }
 }
 
