@@ -11,7 +11,6 @@ import dev.lasm.betterp2p.client.AdvancedMemoryCardMenu
 import dev.lasm.betterp2p.client.ClientCache
 import dev.lasm.betterp2p.client.gui.widget.*
 import dev.lasm.betterp2p.item.BetterMemoryCardModes
-import dev.lasm.betterp2p.item.MAX_TOOLTIP_LENGTH
 import dev.lasm.betterp2p.network.data.MemoryInfo
 import dev.lasm.betterp2p.network.data.P2PInfo
 import dev.lasm.betterp2p.network.data.P2PLocation
@@ -32,7 +31,6 @@ import net.minecraft.client.gui.screens.inventory.MenuAccess
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.renderer.Rect2i
 import net.minecraft.client.renderer.RenderPipelines
-import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.resources.Identifier
@@ -88,45 +86,22 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
 
     private var mode = menu.memoryInfo.mode
 
+    private fun tagInfo(tag: String, color: ChatFormatting, description: String): Component =
+        Component.translatable(
+            "gui.advanced_memory_card.tag",
+            Component.literal(tag).withStyle(color),
+            Component.translatable(description)
+        ).withStyle(ChatFormatting.GRAY)
+
     private val sortRules: List<Component> by lazy {
         listOf(
             Component.translatable("gui.advanced_memory_card.sortinfo1")
                 .withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA).withUnderlined(true)),
-            Component.literal("@in")
-                .withStyle(ChatFormatting.BLUE)
-                .append(
-                    Component.literal(" - ")
-                        .withStyle(ChatFormatting.GRAY)
-                        .append(Component.translatable("gui.advanced_memory_card.sortinfo2"))
-                ),
-            Component.literal("@out")
-                .withStyle(ChatFormatting.GOLD)
-                .append(
-                    Component.literal(" - ")
-                        .withStyle(ChatFormatting.GRAY)
-                        .append(Component.translatable("gui.advanced_memory_card.sortinfo3"))
-                ),
-            Component.literal("@b")
-                .withStyle(ChatFormatting.GREEN)
-                .append(
-                    Component.literal(" - ")
-                        .withStyle(ChatFormatting.GRAY)
-                        .append(Component.translatable("gui.advanced_memory_card.sortinfo4"))
-                ),
-            Component.literal("@u")
-                .withStyle(ChatFormatting.RED)
-                .append(
-                    Component.literal(" - ")
-                        .withStyle(ChatFormatting.GRAY)
-                        .append(Component.translatable("gui.advanced_memory_card.sortinfo5"))
-                ),
-            Component.literal("@type=<name1>[;<name2>;]...")
-                .withStyle(ChatFormatting.YELLOW)
-                .append(
-                    Component.literal(" - ")
-                        .withStyle(ChatFormatting.GRAY)
-                        .append(Component.translatable("gui.advanced_memory_card.sortinfo6"))
-                ),
+            tagInfo("@in", ChatFormatting.BLUE, "gui.advanced_memory_card.sortinfo2"),
+            tagInfo("@out", ChatFormatting.GOLD, "gui.advanced_memory_card.sortinfo3"),
+            tagInfo("@b", ChatFormatting.GREEN, "gui.advanced_memory_card.sortinfo4"),
+            tagInfo("@u", ChatFormatting.RED, "gui.advanced_memory_card.sortinfo5"),
+            tagInfo("@type=<name1>[;<name2>;]...", ChatFormatting.YELLOW, "gui.advanced_memory_card.sortinfo6"),
             Component.translatable("gui.advanced_memory_card.sortinfo7")
                 .withStyle(ChatFormatting.GRAY),
         )
@@ -177,28 +152,9 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
     }
 
     private val modeDescriptions: List<List<Component>> =
-        listOf(
-            fmtTooltips(
-                title = BetterMemoryCardModes.OUTPUT.unlocalizedName,
-                maxChars = MAX_TOOLTIP_LENGTH,
-                keys = BetterMemoryCardModes.OUTPUT.unlocalizedDesc,
-            ),
-            fmtTooltips(
-                title = BetterMemoryCardModes.INPUT.unlocalizedName,
-                maxChars = MAX_TOOLTIP_LENGTH,
-                keys = BetterMemoryCardModes.INPUT.unlocalizedDesc,
-            ),
-            fmtTooltips(
-                title = BetterMemoryCardModes.COPY.unlocalizedName,
-                maxChars = MAX_TOOLTIP_LENGTH,
-                keys = BetterMemoryCardModes.COPY.unlocalizedDesc,
-            ),
-            fmtTooltips(
-                title = BetterMemoryCardModes.UNBIND.unlocalizedName,
-                maxChars = MAX_TOOLTIP_LENGTH,
-                keys = BetterMemoryCardModes.UNBIND.unlocalizedDesc,
-            ),
-        )
+        BetterMemoryCardModes.entries.map { mode ->
+            listOf(mode.unlocalizedName, *mode.unlocalizedDesc).map { Component.translatable(it) }
+        }
 
     fun onChangeMode(button: Button) {
         val button = button as IconButton
@@ -256,7 +212,7 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
         resizeButton.x = leftPos - 32
         resizeButton.y = topPos + 2
         resizeButton.texX = scale.ordinal * 32
-        resizeButton.messages[0] = Component.literal("Resize")
+        resizeButton.messages[0] = Component.translatable(scale.unlocalizedName)
 
         modeButton.x = leftPos - 32
         modeButton.y = topPos + 34
@@ -266,7 +222,7 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
         typeButton.setPosition(leftPos - 32, topPos + 66)
 
         refreshButton.setPosition(leftPos - 32, topPos + 98)
-        refreshButton.messages[0] = Component.literal("Refresh")
+        refreshButton.messages[0] = Component.translatable("selectServer.refresh")
 
         col.resize(scale, h - 75)
         col.setPosition(leftPos + tableX, topPos + tableY)
@@ -583,29 +539,4 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
         syncMemoryInfo()
         refreshOverlay()
     }
-}
-
-/** Format multiple lines of tooltips by the given max chars. */
-fun fmtTooltips(title: String, vararg keys: String, maxChars: Int): List<Component> {
-    val result: MutableList<Component> = mutableListOf()
-    result.add(Component.translatable(title))
-    for (key in keys) {
-        val words = I18n.get(key).split(' ')
-        var i = 0
-        if (key.length < maxChars) {
-            result.add(Component.literal(key))
-        }
-        while (i < words.size) {
-            val s = StringBuilder()
-            perWord@ while (s.length < maxChars) {
-                s.append(words[i])
-                i += 1
-                if (i >= words.size) break@perWord
-                s.append(" ")
-            }
-            val c = Component.literal(s.toString())
-            result.add(if (!s.startsWith('§')) c.withStyle(ChatFormatting.GRAY) else c)
-        }
-    }
-    return result
 }

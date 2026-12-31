@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - P2P requests use the current server-side card session and validate tunnel edits against its AE2 grid.
+- The card's screen shows the names of dimensions and sides, the frequency that AE2 shows, and what each mode does. All its texts can be translated.
 
 ## [1.5.2] - 2025-10-23
 

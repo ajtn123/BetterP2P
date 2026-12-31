@@ -7,6 +7,7 @@ import dev.lasm.betterp2p.util.p2p.ClientTunnelInfo
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
+import net.minecraft.world.level.Level
 
 class InfoWrapper(info: P2PInfo) {
     var frequency: Short = info.frequency
@@ -40,20 +41,15 @@ class InfoWrapper(info: P2PInfo) {
     val description: Component
 
     val freqDisplay: Component =
-        Component.translatable("item.betterp2p.advanced_memory_card.selected")
-            .append(" ")
-            .append(
-                if (frequency != 0.toShort()) {
-                    val hex: String = buildString {
-                        append((frequency.toUInt() shr 32).toString(16).uppercase())
-                        append(frequency.toUInt().toString(16).uppercase())
-                    }
-                        .format4()
-                    Component.literal(hex)
-                } else {
-                    Component.translatable("gui.advanced_memory_card.desc.not_set")
-                }
-            )
+        Component.translatable(
+            "item.betterp2p.advanced_memory_card.selected",
+            if (frequency != 0.toShort()) {
+                // The four digits that AE2 shows.
+                Component.literal("%04X".format(frequency))
+            } else {
+                Component.translatable("gui.advanced_memory_card.desc.not_set")
+            },
+        )
 
     val hoverInfo: MutableList<Component>
 
@@ -70,21 +66,20 @@ class InfoWrapper(info: P2PInfo) {
             BetterP2P.proxy.getP2PFromIndex(info.type) as ClientTunnelInfo
         icon = p2pType.icon()
         description =
-            Component.literal("Type: ")
-                .append(p2pType.dispName)
-                .append(" - ")
-                .append(
-                    if (output) {
-                        Component.translatable("gui.advanced_memory_card.p2p_status.output")
-                    } else {
-                        Component.translatable("gui.advanced_memory_card.p2p_status.input")
-                    }
-                )
+            Component.translatable(
+                "gui.advanced_memory_card.type",
+                p2pType.dispName,
+                Component.translatable(
+                    if (output) "gui.advanced_memory_card.p2p_status.output"
+                    else "gui.advanced_memory_card.p2p_status.input"
+                ),
+            )
 
         val online = info.hasChannel
+        val dimension = info.dim.identifier()
         hoverInfo =
             mutableListOf(
-                Component.literal("P2P - ").withStyle(ChatFormatting.AQUA).append(p2pType.dispName),
+                p2pType.dispName.copy().withStyle(ChatFormatting.AQUA),
                 Component.translatable(
                         "gui.advanced_memory_card.pos",
                         info.pos.x,
@@ -92,11 +87,19 @@ class InfoWrapper(info: P2PInfo) {
                         info.pos.z,
                     )
                     .withStyle(ChatFormatting.YELLOW),
-                Component.translatable("gui.advanced_memory_card.side", info.facing.name)
+                Component.translatable(
+                        "gui.advanced_memory_card.side",
+                        Component.translatable(
+                            "gui.advanced_memory_card.side.${info.facing.serializedName}"
+                        ),
+                    )
                     .withStyle(ChatFormatting.YELLOW),
                 Component.translatable(
                         "gui.advanced_memory_card.dim",
-                        info.dim.identifier().toString(),
+                        Component.translatableWithFallback(
+                            dimension.toLanguageKey(Level.TRANSLATION_PREFIX),
+                            dimension.toString(),
+                        ),
                     )
                     .withStyle(ChatFormatting.YELLOW),
             )
@@ -131,15 +134,4 @@ class InfoWrapper(info: P2PInfo) {
 
         return this.loc == other.loc
     }
-}
-
-fun String.format4(): String {
-    val format = StringBuilder()
-    for (index in this.indices) {
-        if (index % 4 == 0 && index != 0) {
-            format.append(" ")
-        }
-        format.append(this[index])
-    }
-    return format.toString()
 }

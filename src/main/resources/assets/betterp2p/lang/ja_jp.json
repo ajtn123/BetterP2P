@@ -1,6 +1,6 @@
 {
     "item.betterp2p.advanced_memory_card": "発展型メモリーカード",
-    "item.betterp2p.advanced_memory_card.selected": "周波数:",
+    "item.betterp2p.advanced_memory_card.selected": "周波数: %s",
     "gui.advanced_memory_card.select": "選択",
     "gui.advanced_memory_card.bind": "バインド",
     "gui.advanced_memory_card.unbind": "バインド解除",
@@ -28,7 +28,6 @@
     "gui.advanced_memory_card.mode.copy.desc.1": "• §a選択されたP2P§7は§9入力である必要があります。",
     "gui.advanced_memory_card.mode.copy.desc.2": "• バインドする前に、§バインド§対象§7の接続が削除されます。",
     "gui.advanced_memory_card.mode.copy.desc.3": "• §選択された§aP2P§7は§9入力§7となり、§bバインド§b対象§7は§選択された§aP2Pの§6出力§7一覧に追加されます。",
-    "gui.advanced_memory_card.mode.copy.desc.4": "• §bバインド§7対象§7は新しい入力と同じ種類になります。",
     "gui.advanced_memory_card.mode.unbind": "現在のモード:バインド解除",
     "gui.advanced_memory_card.mode.unbind.desc.1": "• 通常の機能を無効にします。P2Pをバインドできなくなります。",
     "gui.advanced_memory_card.mode.unbind.desc.2": "• バインドされたすべてのP2Pはバインド解除され、周波数がリセットされ、§9入力§7に変換されます。",

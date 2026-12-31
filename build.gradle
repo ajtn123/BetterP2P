@@ -113,3 +113,5 @@ spotlessChangelog {
     changelogFile 'CHANGELOG.md'
     enforceCheck true
 }
+
+apply from: 'gradle/localization.gradle'

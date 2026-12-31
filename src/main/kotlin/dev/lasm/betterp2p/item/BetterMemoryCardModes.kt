@@ -1,7 +1,5 @@
 package dev.lasm.betterp2p.item
 
-const val MAX_TOOLTIP_LENGTH = 40
-
 enum class BetterMemoryCardModes(val unlocalizedName: String, vararg val unlocalizedDesc: String) {
     /** Select an input P2P and bind its output */
     OUTPUT(
@@ -25,7 +23,6 @@ enum class BetterMemoryCardModes(val unlocalizedName: String, vararg val unlocal
         "gui.advanced_memory_card.mode.copy.desc.1",
         "gui.advanced_memory_card.mode.copy.desc.2",
         "gui.advanced_memory_card.mode.copy.desc.3",
-        "gui.advanced_memory_card.mode.copy.desc.4",
     ),
 
     /** Unbind/reset frequencies */
