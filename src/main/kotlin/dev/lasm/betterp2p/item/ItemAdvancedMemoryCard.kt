@@ -10,6 +10,7 @@ import dev.lasm.betterp2p.network.data.*
 import dev.lasm.betterp2p.util.p2p.getTypeIndex
 import java.util.Optional
 import java.util.function.Consumer
+import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
@@ -35,6 +36,7 @@ class ItemAdvancedMemoryCard(properties: Properties) :
         val info = stack.getOrDefault(BetterP2P.MEMORY_INFO.get(), MemoryInfo())
         builder.accept(
             Component.translatable("gui.advanced_memory_card.mode.${info.mode.name.lowercase()}")
+                .withStyle(ChatFormatting.GRAY)
         )
     }
 

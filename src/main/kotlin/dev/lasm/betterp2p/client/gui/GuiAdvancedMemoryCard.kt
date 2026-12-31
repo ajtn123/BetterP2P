@@ -88,10 +88,11 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
 
     private fun tagInfo(tag: String, color: ChatFormatting, description: String): Component =
         Component.translatable(
-            "gui.advanced_memory_card.tag",
-            Component.literal(tag).withStyle(color),
-            Component.translatable(description)
-        ).withStyle(ChatFormatting.GRAY)
+                "gui.advanced_memory_card.tag",
+                Component.literal(tag).withStyle(color),
+                Component.translatable(description),
+            )
+            .withStyle(ChatFormatting.GRAY)
 
     private val sortRules: List<Component> by lazy {
         listOf(
@@ -101,7 +102,11 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
             tagInfo("@out", ChatFormatting.GOLD, "gui.advanced_memory_card.sortinfo3"),
             tagInfo("@b", ChatFormatting.GREEN, "gui.advanced_memory_card.sortinfo4"),
             tagInfo("@u", ChatFormatting.RED, "gui.advanced_memory_card.sortinfo5"),
-            tagInfo("@type=<name1>[;<name2>;]...", ChatFormatting.YELLOW, "gui.advanced_memory_card.sortinfo6"),
+            tagInfo(
+                "@type=<name1>[;<name2>;]...",
+                ChatFormatting.YELLOW,
+                "gui.advanced_memory_card.sortinfo6",
+            ),
             Component.translatable("gui.advanced_memory_card.sortinfo7")
                 .withStyle(ChatFormatting.GRAY),
         )
