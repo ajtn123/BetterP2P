@@ -428,7 +428,7 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
         ClientCache.searchText = searchBar.value
         col.onGuiClosed()
         syncMemoryInfo()
-        minecraft?.player?.closeContainer()
+        minecraft.player?.closeContainer()
     }
 
     fun drawTooltip(guiGraphics: GuiGraphicsExtractor, x: Int, y: Int, lines: List<Component>) {
@@ -495,11 +495,11 @@ class GuiAdvancedMemoryCard(val theMenu: AdvancedMemoryCardMenu) :
                 .filter {
                     it.frequency == selectedInfo?.frequency &&
                         it != selectedInfo &&
-                        it.loc.dim == minecraft?.player?.level()?.dimension()
+                        it.loc.dim == minecraft.player?.level()?.dimension()
                 }
                 .filter {
                     val d =
-                        minecraft?.player?.blockPosition()?.let { pos -> it.loc.pos.distSqr(pos) }
+                        minecraft.player?.blockPosition()?.let { pos -> it.loc.pos.distSqr(pos) }
                     (d?.compareTo(50.0) ?: 1) < 0 // Distance < 50
                 }
                 .map { it.loc.pos to it.loc.facing }

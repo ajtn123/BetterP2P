@@ -18,21 +18,13 @@ import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.TooltipFlag
-import net.minecraft.world.item.component.TooltipDisplay
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.Level
 
 class ItemAdvancedMemoryCard(properties: Properties) :
     Item(properties.stacksTo(1).component(BetterP2P.MEMORY_INFO, MemoryInfo())) {
 
-    override fun appendHoverText(
-        stack: ItemStack,
-        context: TooltipContext,
-        display: TooltipDisplay,
-        builder: Consumer<Component>,
-        tooltipFlag: TooltipFlag,
-    ) {
+    internal fun appendMode(stack: ItemStack, builder: Consumer<Component>) {
         val info = stack.getOrDefault(BetterP2P.MEMORY_INFO.get(), MemoryInfo())
         builder.accept(
             Component.translatable("gui.advanced_memory_card.mode.${info.mode.name.lowercase()}")

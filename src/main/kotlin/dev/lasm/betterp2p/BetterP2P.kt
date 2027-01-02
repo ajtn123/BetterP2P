@@ -14,7 +14,9 @@ import net.minecraft.world.item.Item
 import net.neoforged.fml.common.Mod
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension
+import net.neoforged.neoforge.common.tooltip.TooltipLocation
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent
+import net.neoforged.neoforge.event.RegisterTooltipAppendersEvent
 import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.registries.DeferredHolder
 import net.neoforged.neoforge.registries.DeferredRegister
@@ -61,6 +63,13 @@ object BetterP2P {
         NeoForge.EVENT_BUS.addListener(::onPlayerQuit)
         MOD_BUS.addListener(ModNetwork::registerNetwork)
         MOD_BUS.addListener(::onBuildCreativeModeTabContents)
+        MOD_BUS.addListener(::registerTooltips)
+    }
+
+    private fun registerTooltips(event: RegisterTooltipAppendersEvent) {
+        event.registerAppender(TooltipLocation.POST_CUSTOM) { stack, _, _, _, _, lines ->
+            (stack.item as? ItemAdvancedMemoryCard)?.appendMode(stack, lines)
+        }
     }
 
     fun onPlayerQuit(event: PlayerEvent.PlayerLoggedOutEvent) {
